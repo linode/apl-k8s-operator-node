@@ -15,28 +15,27 @@
   "main": "dist/operator.js",
   "types": "dist/operator.d.ts",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=24.0.0"
   },
   "dependencies": {
-    "@kubernetes/client-node": "^1.2.0",
-    "async": "^3.2.6",
-    "gaxios": "^6.7.1"
+    "@kubernetes/client-node": "2.0.2",
+    "async": "3.2.6",
+    "gaxios": "8.3.3"
   },
   "devDependencies": {
-    "@types/async": "^3.2.24",
-    "@types/byline": "^4.2.36",
-    "@types/js-yaml": "^4.0.9",
-    "@types/node": ">=20.0.0",
-    "@types/ws": "^8.18.1",
-    "@typescript-eslint/eslint-plugin": "^8.33.0",
-    "@typescript-eslint/parser": "^8.33.0",
-    "eslint": "^9.27.0",
-    "mkdirp": "^3.0.1",
-    "ts-node": "^10.9.2",
-    "typescript": "^5.8.3"
+    "@eslint/js": "10.0.1",
+    "@types/async": "3.2.26",
+    "@types/byline": "4.2.36",
+    "@types/node": "24.19.4",
+    "@types/ws": "8.18.2",
+    "eslint": "10.16.0",
+    "mkdirp": "3.0.1",
+    "ts-node": "10.9.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
   },
   "scripts": {
-    "lint": "eslint ./src ./*.ts",
+    "lint": "eslint ./src",
     "clean": "rm -Rf node_modules/ dist/",
     "build": "tsc",
     "watch": "tsc --watch",
@@ -48,8 +47,5 @@
     "kubernetes",
     "k8s",
     "operator"
-  ],
-  "overrides": {
-    "request": "npm:@cypress/request@^3.0.1"
-  }
+  ]
 }

@@ -1,6 +1,7 @@
 import * as Async from 'async'
 import * as FS from 'fs'
 import * as k8s from '@kubernetes/client-node'
+import * as http from 'http'
 import * as https from 'https'
 import {
     ADD,
@@ -11,7 +12,7 @@ import {
     V1CustomResourceDefinitionVersion,
     Watch
 } from '@kubernetes/client-node'
-import { instance as gaxios, GaxiosOptions, Headers } from 'gaxios'
+import { instance as gaxios, GaxiosOptions } from 'gaxios'
 
 /**
  * Logger interface.
@@ -420,9 +421,10 @@ export default abstract class Operator {
     }): Promise<void> {
         const opts: https.RequestOptions = {}
         await this.kubeConfig.applyToHTTPSOptions(opts)
-        if (opts.headers?.Authorization) {
+        const authorization = (opts.headers as http.OutgoingHttpHeaders | undefined)?.Authorization
+        if (authorization) {
             request.headers = request.headers ?? {}
-            request.headers.Authorization = opts.headers.Authorization as string
+            request.headers.Authorization = authorization as string
         }
         if (opts.auth) {
             const userPassword = opts.auth.split(':')
@@ -444,19 +446,16 @@ export default abstract class Operator {
      * Apply authentication to an axios request config.
      * @param options the axios request config
      */
-    protected async applyGaxiosKubeConfigAuth(options: {
-        headers?: Headers
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        agent?: any
-    }): Promise<void> {
+    protected async applyGaxiosKubeConfigAuth(options: Pick<GaxiosOptions, 'headers' | 'agent'>): Promise<void> {
         const opts: https.RequestOptions = {}
         await this.kubeConfig.applyToHTTPSOptions(opts)
-        if (opts.headers?.Authorization) {
-            options.headers = options.headers ?? {}
-            options.headers.Authorization = opts.headers.Authorization as string
-        } else if (opts.auth) {
-            options.headers = options.headers ?? {}
-            options.headers.Authorization = `Basic ${Buffer.from(opts.auth).toString('base64')}`
+        const authorization =
+            ((opts.headers as http.OutgoingHttpHeaders | undefined)?.Authorization as string | undefined) ??
+            (opts.auth ? `Basic ${Buffer.from(opts.auth).toString('base64')}` : undefined)
+        if (authorization) {
+            const headers = new Headers(options.headers)
+            headers.set('Authorization', authorization)
+            options.headers = headers
         }
         if (opts.ca || opts.cert || opts.key) {
             options.agent = new https.Agent({
