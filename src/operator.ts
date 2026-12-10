@@ -229,21 +229,25 @@ export default abstract class Operator {
         uri += plural
 
         const watch = new Watch(this.kubeConfig)
-        // Resume from the last seen version on restart, so existing objects are not replayed as ADDED.
-        let resourceVersion: string | undefined
+        // Every watch restart replays existing objects as ADDED; skip versions already delivered.
+        const seen = new Map<string, string>()
 
         const startWatch = (): Promise<void | AbortController> =>
             watch
                 .watch(
                     uri,
-                    resourceVersion ? { resourceVersion } : {},
+                    {},
                     (phase, obj) => {
-                        if (phase === 'ERROR') {
-                            // e.g. 410 Gone: version too old, the next restart does a full re-list
-                            resourceVersion = undefined
-                            return
+                        const uid = obj?.metadata?.uid
+                        if (uid) {
+                            if (phase === ResourceEventType.Deleted) {
+                                seen.delete(uid)
+                            } else if (seen.get(uid) === obj.metadata.resourceVersion) {
+                                return
+                            } else {
+                                seen.set(uid, obj.metadata.resourceVersion)
+                            }
                         }
-                        resourceVersion = obj?.metadata?.resourceVersion ?? resourceVersion
                         this.eventQueue.push({
                             event: {
                                 meta: ResourceMetaImpl.createWithPlural(plural, obj),
