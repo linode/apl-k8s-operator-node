@@ -229,13 +229,21 @@ export default abstract class Operator {
         uri += plural
 
         const watch = new Watch(this.kubeConfig)
+        // Resume from the last seen version on restart, so existing objects are not replayed as ADDED.
+        let resourceVersion: string | undefined
 
         const startWatch = (): Promise<void | AbortController> =>
             watch
                 .watch(
                     uri,
-                    {},
-                    (phase, obj) =>
+                    resourceVersion ? { resourceVersion } : {},
+                    (phase, obj) => {
+                        if (phase === 'ERROR') {
+                            // e.g. 410 Gone: version too old, the next restart does a full re-list
+                            resourceVersion = undefined
+                            return
+                        }
+                        resourceVersion = obj?.metadata?.resourceVersion ?? resourceVersion
                         this.eventQueue.push({
                             event: {
                                 meta: ResourceMetaImpl.createWithPlural(plural, obj),
@@ -243,9 +251,11 @@ export default abstract class Operator {
                                 type: phase as ResourceEventType,
                             },
                             onEvent,
-                        }),
+                        })
+                    },
                     (err) => {
-                        if (err) {
+                        // client-node >= 2 ends idle watches after 30s with a TimeoutError: restart, don't crash.
+                        if (err && (err as Error).name !== 'TimeoutError') {
                             this.logger.error(`watch on resource ${id} failed: ${this.errorToJson(err)}`)
                             process.exit(1)
                         }
